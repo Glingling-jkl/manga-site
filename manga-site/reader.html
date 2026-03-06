@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>全屏阅读器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: black;
+            color: white;
+            font-family: system-ui, sans-serif;
+            overflow-x: hidden;
+        }
+        #controls {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            z-index: 100;
+            transition: opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        #controls.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #back-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 40px;
+            background: rgba(255,255,255,0.2);
+        }
+        #back-btn:active {
+            background: rgba(255,255,255,0.4);
+        }
+        #upload-area {
+            margin: 20px;
+            text-align: center;
+        }
+        #comic-viewer {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .page-img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+    <!-- 引入 JSZip 库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+    <div id="controls" class="visible"> <!-- 初始可见便于调试，之后通过点击隐藏/显示 -->
+        <button id="back-btn">← 返回</button>
+        <span>点击屏幕显示/隐藏控制栏</span>
+    </div>
+
+    <div id="upload-area">
+        <p>📦 请上传漫画压缩包 (ZIP)</p>
+        <input type="file" id="zip-upload" accept=".zip">
+    </div>
+
+    <div id="comic-viewer"></div>
+
+    <script>
+        // --- 获取漫画ID（用于保存阅读进度）---
+        const urlParams = new URLSearchParams(window.location.search);
+        const comicId = urlParams.get('id') || 'default';
+
+        // --- 控制栏显示/隐藏逻辑 ---
+        const controls = document.getElementById('controls');
+        let hideTimeout;
+
+        function showControls() {
+            controls.classList.add('visible');
+            clearTimeout(hideTimeout);
+            hideTimeout = setTimeout(() => {
+                controls.classList.remove('visible');
+            }, 2000); // 2秒后自动隐藏
+        }
+
+        // 点击页面任意位置显示控制栏
+        document.body.addEventListener('click', (e) => {
+            // 如果点击的是返回按钮，不要重复触发显示（按钮本身有处理）
+            if (e.target.closest('#back-btn')) return;
+            showControls();
+        });
+
+        // 初始显示一下
+        showControls();
+
+        // --- 返回按钮：短按回详情，长按回首页 ---
+        const backBtn = document.getElementById('back-btn');
+        let pressTimer;
+
+        backBtn.addEventListener('mousedown', (e) => {
+            e.preventDefault(); // 防止拖拽选中
+            pressTimer = setTimeout(() => {
+                // 长按超过500ms -> 回首页
+                window.location.href = 'index.html';
+            }, 500);
+        });
+
+        backBtn.addEventListener('mouseup', () => {
+            clearTimeout(pressTimer);
+        });
+        backBtn.addEventListener('mouseleave', () => {
+            clearTimeout(pressTimer);
+        });
+
+        // 触摸事件兼容手机
+        backBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            pressTimer = setTimeout(() => {
+                window.location.href = 'index.html';
+            }, 500);
+        });
+        backBtn.addEventListener('touchend', () => {
+            clearTimeout(pressTimer);
+            // 如果是短按（没有触发长按），则返回详情页
+            // 注意：如果长按已经跳转，后面的代码不会执行，但为了逻辑清晰，我们在这里处理短按
+            // 但因为跳转会直接卸载页面，所以不会有冲突。不过为了保险，加一个标志。
+        });
+        backBtn.addEventListener('touchcancel', () => {
+            clearTimeout(pressTimer);
+        });
+
+        // 处理短按（鼠标点击）——mouseup时如果没有触发长按，则返回详情
+        // 注意mouseup在长按后也会触发，所以需要判断是否已经执行过长按跳转
+        let longPressed = false;
+        backBtn.addEventListener('mousedown', () => { longPressed = false; });
+        backBtn.addEventListener('mouseup', () => {
+            if (!longPressed) {
+                // 返回详情页
+                window.location.href = `detail.html?id=${comicId}`;
+            }
+        });
+        // 修改长按回调设置标志
+        const originalSetTimeout = setTimeout;
+        pressTimer = originalSetTimeout(() => {
+            longPressed = true;
+            window.location.href = 'index.html';
+        }, 500);
+        // 但上面覆盖了全局setTimeout，我们换一种方式：
+        // 重新整理：
+        let timer;
+        backBtn.addEventListener('mousedown', () => {
+            timer = setTimeout(() => {
+                longPressed = true;
+                window.location.href = 'index.html';
+            }, 500);
+        });
+        backBtn.addEventListener('mouseup', () => {
+            clearTimeout(timer);
+            if (!longPressed) {
+                window.location.href = `detail.html?id=${comicId}`;
+            }
+            longPressed = false;
+        });
+        backBtn.addEventListener('mouseleave', () => {
+            clearTimeout(timer);
+            longPressed = false;
+        });
+        // 触摸事件同理
+        backBtn.addEventListener('touchstart', () => {
+            timer = setTimeout(() => {
+                longPressed = true;
+                window.location.href = 'index.html';
+            }, 500);
+        });
+        backBtn.addEventListener('touchend', () => {
+            clearTimeout(timer);
+            if (!longPressed) {
+                window.location.href = `detail.html?id=${comicId}`;
+            }
+            longPressed = false;
+        });
+        backBtn.addEventListener('touchcancel', () => {
+            clearTimeout(timer);
+            longPressed = false;
+        });
+
+        // --- 加载ZIP并显示图片 ---
+        const uploadInput = document.getElementById('zip-upload');
+        const viewer = document.getElementById('comic-viewer');
+
+        // 尝试恢复上次阅读进度
+        const savedScroll = localStorage.getItem(`progress_${comicId}`);
+        if (savedScroll) {
+            // 在图片加载完成后滚动到保存的位置
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    window.scrollTo(0, parseInt(savedScroll));
+                }, 100); // 稍微延迟确保图片渲染
+            });
+        }
+
+        // 监听滚动并保存进度（节流）
+        let scrollTimer;
+        window.addEventListener('scroll', () => {
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => {
+                const scrollY = window.scrollY;
+                localStorage.setItem(`progress_${comicId}`, scrollY);
+            }, 200); // 200ms后保存，避免频繁写入
+        });
+
+        uploadInput.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            viewer.innerHTML = '<p style="color:white; padding:20px;">解压中，请稍候...</p>';
+
+            try {
+                const zip = await JSZip.loadAsync(file);
+                // 获取所有图片文件（按文件名排序）
+                const imageFiles = Object.keys(zip.files)
+                    .filter(name => /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(name))
+                    .sort((a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'}));
+
+                if (imageFiles.length === 0) {
+                    viewer.innerHTML = '<p>压缩包中没有图片</p>';
+                    return;
+                }
+
+                viewer.innerHTML = ''; // 清空提示
+                for (let name of imageFiles) {
+                    const blob = await zip.files[name].async('blob');
+                    const url = URL.createObjectURL(blob);
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.className = 'page-img';
+                    img.alt = name;
+                    viewer.appendChild(img);
+                }
+
+                // 如果之前保存过滚动位置，尝试恢复
+                const saved = localStorage.getItem(`progress_${comicId}`);
+                if (saved) {
+                    setTimeout(() => {
+                        window.scrollTo(0, parseInt(saved));
+                    }, 200);
+                }
+            } catch (err) {
+                viewer.innerHTML = `<p style="color:red;">解压失败：${err.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漫画列表</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>📚 漫画列表</h1>
+        <!-- 简单的搜索框（前端过滤） -->
+        <input type="text" id="search" placeholder="搜索漫画..." onkeyup="filterComics()">
+        <div id="comic-list" class="comic-grid"></div>
+    </div>
+
+    <script>
+        // 硬编码漫画数据（id, 标题, 封面图, 简介）
+        const comics = [
+            { id: 1, title: '海贼王 第一卷', cover: 'https://via.placeholder.com/200x260?text=One+Piece', desc: '路飞的冒险开始' },
+            { id: 2, title: '火影忍者 第一卷', cover: 'https://via.placeholder.com/200x260?text=Naruto', desc: '鸣人的成长故事' },
+            { id: 3, title: '进击的巨人 第一卷', cover: 'https://via.placeholder.com/200x260?text=Attack+on+Titan', desc: '人类的生存之战' },
+        ];
+
+        function renderComics(filterText = '') {
+            const listDiv = document.getElementById('comic-list');
+            const filtered = comics.filter(c => c.title.includes(filterText));
+            if (filtered.length === 0) {
+                listDiv.innerHTML = '<p>没有找到漫画</p>';
+                return;
+            }
+            let html = '';
+            for (let c of filtered) {
+                html += `
+                    <div class="comic-card" onclick="location.href='detail.html?id=${c.id}'">
+                        <img src="${c.cover}" alt="${c.title}">
+                        <h3>${c.title}</h3>
+                    </div>
+                `;
+            }
+            listDiv.innerHTML = html;
+        }
+
+        function filterComics() {
+            const search = document.getElementById('search').value;
+            renderComics(search);
+        }
+
+        // 初始渲染
+        renderComics();
+    </script>
+</body>
+</html>

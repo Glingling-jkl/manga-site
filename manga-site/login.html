@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · 漫画站</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="login-box">
+        <h2>🔐 登录漫画站</h2>
+        <p>（演示账号：admin / 123456）</p>
+        <input type="text" id="username" placeholder="用户名" value="admin">
+        <input type="password" id="password" placeholder="密码" value="123456">
+        <button onclick="login()">进入</button>
+        <p id="error" style="color:red;"></p>
+    </div>
+
+    <script>
+        function login() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            // 硬编码验证（仅用于演示）
+            if (user === 'admin' && pass === '123456') {
+                window.location.href = 'index.html';  // 跳转到主页
+            } else {
+                document.getElementById('error').innerText = '用户名或密码错误';
+            }
+        }
+    </script>
+</body>
+</html>

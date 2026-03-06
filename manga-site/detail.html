@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漫画详情</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <button onclick="history.back()" style="margin-bottom:20px;">⬅ 返回</button>
+        <div id="comic-detail"></div>
+
+        <h2>📝 评论区</h2>
+        <div id="comment-list" class="comment-area"></div>
+        <textarea id="new-comment" placeholder="写评论..."></textarea>
+        <button onclick="addComment()">发表评论</button>
+    </div>
+
+    <script>
+        // 从URL获取漫画id
+        const urlParams = new URLSearchParams(window.location.search);
+        const comicId = urlParams.get('id') || 1;
+
+        // 漫画数据（与主页一致）
+        const comics = [
+            { id: 1, title: '海贼王 第一卷', cover: 'https://via.placeholder.com/200x260?text=One+Piece', desc: '路飞的冒险开始' },
+            { id: 2, title: '火影忍者 第一卷', cover: 'https://via.placeholder.com/200x260?text=Naruto', desc: '鸣人的成长故事' },
+            { id: 3, title: '进击的巨人 第一卷', cover: 'https://via.placeholder.com/200x260?text=Attack+on+Titan', desc: '人类的生存之战' },
+        ];
+        const comic = comics.find(c => c.id == comicId) || comics[0];
+
+        // 显示漫画信息
+        document.getElementById('comic-detail').innerHTML = `
+            <img src="${comic.cover}" style="max-width:200px;">
+            <h1>${comic.title}</h1>
+            <p>${comic.desc}</p>
+            <button onclick="location.href='reader.html?id=${comic.id}'" style="font-size:1.2rem;">📖 开始阅读</button>
+        `;
+
+        // 评论数据（每个漫画独立，存在内存中，刷新即丢）
+        if (!window.commentStore) window.commentStore = {};  // 全局存储
+        if (!window.commentStore[comicId]) window.commentStore[comicId] = [
+            { author: '漫友A', text: '好看！' },
+            { author: '漫友B', text: '期待下一话' }
+        ];
+
+        function renderComments() {
+            const listDiv = document.getElementById('comment-list');
+            const comments = window.commentStore[comicId] || [];
+            listDiv.innerHTML = comments.map(c => 
+                `<div class="comment"><b>${c.author}:</b> ${c.text}</div>`
+            ).join('');
+        }
+
+        function addComment() {
+            const input = document.getElementById('new-comment');
+            if (input.value.trim()) {
+                window.commentStore[comicId].push({ author: '匿名', text: input.value });
+                input.value = '';
+                renderComments();
+            }
+        }
+
+        renderComments();
+    </script>
+</body>
+</html>

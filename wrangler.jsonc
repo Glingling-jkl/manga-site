@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "manga-site",
+  "name": "manga-site-5",
   "compatibility_date": "2025-09-27",
   "observability": {
     "enabled": true

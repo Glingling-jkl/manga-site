@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "manga-site",
+  "compatibility_date": "2025-09-27",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "manga-site"
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
+}
